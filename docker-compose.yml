@@ -1,0 +1,59 @@
+services:
+  app:
+    build:
+      context: ./app
+      dockerfile: Dockerfile
+    container_name: graphchat-app
+    env_file:
+      - .env
+    ports:
+      - "7860:7860"
+    depends_on:
+      ollama:
+        condition: service_healthy
+      neo4j:
+        condition: service_healthy
+
+  ollama:
+    image: docker.io/ollama/ollama:latest
+    entrypoint: ["/bin/bash", "/root/ollama/entrypoint.sh"] 
+    ports:
+      - "7869:11434"
+    volumes:
+      - ollama_models:/root/.ollama
+      - ./compose/ollama/entrypoint.sh:/root/ollama/entrypoint.sh 
+    container_name: ollama-container
+    tty: true
+    environment:
+      - OLLAMA_INTEL_GPU=false
+      - OLLAMA_CUDA_DISABLED=1
+      - OLLAMA_KEEP_ALIVE=24h
+      - OLLAMA_HOST=0.0.0.0
+    healthcheck:
+      test: ["CMD", "ollama", "show", "llama3.2"]
+      interval: 10s
+      timeout: 60s
+      retries: 5
+
+  neo4j:
+    image: neo4j:5.20
+    container_name: northwind-neo4j
+    environment:
+      - NEO4J_AUTH=neo4j/let-me-in         # username / password
+      - NEO4J_PLUGINS=["apoc"]
+    volumes:
+      - ./compose/neo4j/data:/data        # the database
+      - ./csv:/import
+    ports:
+      - "7474:7474"   # Neo4j Browser UI
+      - "7687:7687" 
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://localhost:7474"]
+      interval: 5s
+      timeout: 10s
+      retries: 5
+
+
+volumes:
+  ollama_models: {}
+  neo4j_data: {}
